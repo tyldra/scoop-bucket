@@ -133,7 +133,7 @@ if ($Fixtures) {
     scoop update | Out-Host
     foreach ($name in $fixtureNames) {
       scoop update $name | Out-Host
-      $installed = (Get-Content (Join-Path $scoopRoot "apps\$name\current\manifest.json") -Raw | ConvertFrom-Json).version
+      $installed = ((scoop export | ConvertFrom-Json).apps | Where-Object Name -eq $name).Version
       if ($installed -ne '1.1.0') { Fail "$name is at $installed after scoop update, not 1.1.0" }
       Write-Host "$name updates to 1.1.0"
       Remove-Manifest $name (Get-Content (Join-Path $bucket "bucket\$name.json") -Raw | ConvertFrom-Json)
