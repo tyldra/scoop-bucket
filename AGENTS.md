@@ -28,7 +28,7 @@ Visibility public, collaboration off, kind other (a Scoop bucket).
 
 | Question | Owner |
 | --- | --- |
-| How do people install from the bucket? | `README.md` |
+| What is in the bucket? | `README.md`, the catalog; install steps are in each tool's own README |
 | How does a change land? | `CONTRIBUTING.md` |
 | How are security problems reported? | `SECURITY.md` |
 | What does CI check? | `.github/workflows/ci.yml`, `scripts/test-install.ps1` |
