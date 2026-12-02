@@ -30,6 +30,7 @@ Any tyldra tool, command line or app, gets here the same way:
 4. When it has its own uninstall, it also gets `tests/<name>.ps1` here, which
    CI runs after installing it: it must remove the tool, its shims, its
    download and this bucket. Without one, CI checks `scoop uninstall`.
+5. A row in `README.md`, under What's here, once its first release is here.
 
 winget takes no repository here: a tool's release sends its manifests to
 microsoft/winget-pkgs. Install scripts (PowerShell, cmd) ship with the tool's

@@ -4,16 +4,19 @@
 
 ```powershell
 scoop bucket add tyldra https://github.com/tyldra/scoop-bucket
-scoop install <name>
+scoop install keynook
 ```
 
-After that, `scoop update <name>` (or `scoop update *`) keeps it up to date.
+After that, `scoop update keynook` (or `scoop update *`) keeps it up to date, and
+`keynook update` runs it for you. Keynook also says when a new version is out.
 
 ## What's here
 
-The manifests in `bucket/`; each tool's own README says whether it comes
-through Scoop. Command-line tools get a command in your `PATH`, apps a Start
-menu shortcut.
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `keynook` | Command line | API key manager for the terminal on Windows (x86_64 and Arm), backed by Credential Manager. [tyldra/keynook](https://github.com/tyldra/keynook) |
+
+Command-line tools get a command in your `PATH`, apps a Start menu shortcut.
 
 Each manifest installs the release archive its tool's release workflow built
 and attested, pinned by SHA-256. To remove a tool and everything it added,
