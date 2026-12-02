@@ -1,0 +1,241 @@
+# Answers: does every manifest install from this bucket, and do the workflows pass?
+# Five jobs:
+#   changes    what the pull request or push changed: manifests, workflows
+#   manifests  every manifest, on Linux: valid JSON with Scoop's fields, and
+#              each download matching its hash
+#   install    on a pull request that changes a manifest, installs it with
+#              Scoop on Windows (and on Arm when it has an Arm download), then
+#              removes it; on one that changes this file, scripts or tests,
+#              also does so with a made-up command-line tool and app
+#              (scripts/test-install.ps1); nothing else starts Windows
+#   workflows  actionlint and zizmor, when .github changes, and on manual runs
+#   check      passes only when every job passed or was rightly skipped; the main
+#              ruleset requires it
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the older run. Pushes to main all
+# run, so each one is checked.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  # What changed. An unknown diff (a manual run, a push whose base is gone)
+  # counts as everything changed.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      manifests: ${{ steps.diff.outputs.manifests }}
+      fixtures: ${{ steps.diff.outputs.fixtures }}
+      runners: ${{ steps.diff.outputs.runners }}
+      workflows: ${{ steps.diff.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request checks out its merge commit; its first parent is
+          # main, so the diff is exactly what the pull request changes.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: What changed?
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          case "$EVENT" in
+            pull_request) base=$(git rev-parse HEAD^1) ;;
+            push) if git fetch --no-tags --depth=1 origin "$BEFORE"; then base=$BEFORE; fi ;;
+          esac
+          # Only a full commit ID counts; anything else means everything changed.
+          if [[ ! $base =~ ^[0-9a-f]{40}$ ]]; then base=""; fi
+          changed() { [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- "$@"; }
+          # The manifests to install: the changed ones, or every one when this
+          # workflow, a script or a test changed or the diff is unknown.
+          fixtures=false
+          if [ -z "$base" ] || changed .github/workflows/ci.yml scripts tests; then
+            shopt -s nullglob
+            files=(bucket/*.json)
+            fixtures=true
+          else
+            mapfile -t files < <(git diff --name-only --diff-filter=AM "$base" HEAD -- 'bucket/*.json')
+          fi
+          manifests=""
+          arm=$fixtures
+          for file in "${files[@]}"; do
+            name=$(basename "$file" .json)
+            manifests+="$name "
+            if jq -e '.architecture.arm64' "$file" >/dev/null; then arm=true; fi
+          done
+          runners='["windows-2025"]'
+          if [ "$arm" = true ]; then runners='["windows-2025", "windows-11-arm"]'; fi
+          if changed .github; then workflows=true; else workflows=false; fi
+          {
+            echo "manifests=${manifests% }"
+            echo "fixtures=$fixtures"
+            echo "runners=$runners"
+          } >> "$GITHUB_OUTPUT"
+          echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
+
+  manifests:
+    name: manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each manifest's fields, and each download hashed here and compared with
+      # the manifest: what Scoop checks at install, without a Windows runner.
+      - name: Check every manifest
+        run: |
+          shopt -s nullglob
+          for manifest in bucket/*.json; do
+            # A command-line tool has bin, an app has shortcuts; either may be
+            # per architecture.
+            jq -e '.version and .description and .homepage and .license
+              and ([., (.architecture // {} | .[])] | any(.bin or .shortcuts))' "$manifest" >/dev/null ||
+              { echo "::error file=$manifest::needs version, description, homepage, license, and bin or shortcuts"; exit 1; }
+            # url and hash at the top, or per architecture, one or a list of each.
+            downloads=$(jq -r '[., (.architecture // {} | .[])] | .[] | select(.url)
+              | [([.url] | flatten), ([.hash] | flatten)] | transpose[] | "\(.[0]) \(.[1])"' "$manifest")
+            [ -n "$downloads" ] || { echo "::error file=$manifest::has no download"; exit 1; }
+            while read -r url hash; do
+              expected=${hash#sha256:}
+              actual=$(curl -fsSL --retry 3 "${url%%#*}" | sha256sum | cut -d' ' -f1)
+              if [ "$actual" != "${expected,,}" ]; then
+                echo "::error file=$manifest::$url hashes to $actual, not $expected"
+                exit 1
+              fi
+              echo "$manifest: $url matches its hash"
+            done <<<"$downloads"
+          done
+
+  # Installs each changed manifest on Windows, as someone who added this
+  # bucket would, then removes it.
+  install:
+    name: install (${{ matrix.runner }})
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request' &&
+      (needs.changes.outputs.manifests != '' || needs.changes.outputs.fixtures == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.changes.outputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Scoop
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'install-scoop.ps1'
+          Invoke-RestMethod https://get.scoop.sh -OutFile $installer
+          & $installer -RunAsAdmin
+          Join-Path $env:USERPROFILE 'scoop\shims' >> $env:GITHUB_PATH
+
+      - name: Install, update and remove a made-up tool and app
+        if: needs.changes.outputs.fixtures == 'true'
+        run: ./scripts/test-install.ps1 -Fixtures
+
+      - name: Install and remove each changed manifest
+        if: needs.changes.outputs.manifests != ''
+        env:
+          MANIFESTS: ${{ needs.changes.outputs.manifests }}
+        run: ./scripts/test-install.ps1 -Names $env:MANIFESTS
+
+  workflows:
+    name: workflows
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Dependabot cannot bump these two; update them by hand.
+      ACTIONLINT_VERSION: v1.7.12
+      ZIZMOR_VERSION: "1.32.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore actionlint
+        id: actionlint
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin/actionlint
+          key: ${{ runner.os }}-actionlint-${{ env.ACTIONLINT_VERSION }}
+
+      - name: Install actionlint
+        if: steps.actionlint.outputs.cache-hit != 'true'
+        run: |
+          for attempt in 1 2 3; do
+            go install "github.com/rhysd/actionlint/cmd/actionlint@$ACTIONLINT_VERSION" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep $((attempt * 15))
+          done
+
+      - name: Save actionlint
+        if: github.ref == 'refs/heads/main' && steps.actionlint.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin/actionlint
+          key: ${{ runner.os }}-actionlint-${{ env.ACTIONLINT_VERSION }}
+
+      - name: Install zizmor
+        run: pipx install "zizmor==$ZIZMOR_VERSION"
+
+      - name: Workflows
+        run: |
+          ~/go/bin/actionlint
+          zizmor --offline --min-severity low .github/workflows
+
+  # A skipped job does not fail a required check, so this one looks at every
+  # result. changes and manifests always run; install and workflows may be
+  # skipped when nothing they check changed.
+  check:
+    name: check
+    if: always()
+    needs: [changes, manifests, install, workflows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          MANIFESTS: ${{ needs.manifests.result }}
+          INSTALL: ${{ needs.install.result }}
+          WORKFLOWS: ${{ needs.workflows.result }}
+        run: |
+          echo "changes=$CHANGES manifests=$MANIFESTS install=$INSTALL workflows=$WORKFLOWS"
+          [ "$CHANGES" = success ]
+          [ "$MANIFESTS" = success ]
+          for result in "$INSTALL" "$WORKFLOWS"; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
