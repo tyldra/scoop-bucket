@@ -11,8 +11,9 @@ After that, `scoop update <name>` (or `scoop update *`) keeps it up to date.
 
 ## What's here
 
-No tool has published here yet. Command-line tools get a command in your
-`PATH`, apps a Start menu shortcut.
+The manifests in `bucket/`; each tool's own README says whether it comes
+through Scoop. Command-line tools get a command in your `PATH`, apps a Start
+menu shortcut.
 
 Each manifest installs the release archive its tool's release workflow built
 and attested, pinned by SHA-256. To remove a tool and everything it added,
