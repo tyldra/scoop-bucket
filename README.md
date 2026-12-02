@@ -10,3 +10,11 @@
 
 Every package comes through Scoop, for x86_64 and Arm. Each tool's own page has
 its install steps.
+
+This repository does not accept issues or pull requests; see
+[CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as
+[SECURITY.md](SECURITY.md) describes.
+
+## License
+
+Apache-2.0, as [LICENSE](LICENSE) states.
