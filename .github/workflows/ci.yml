@@ -1,14 +1,18 @@
 # Answers: does every manifest install from this bucket, and do the workflows pass?
 # Five jobs:
 #   changes    what the pull request or push changed: manifests, workflows
-#   manifests  every manifest, on Linux: valid JSON with Scoop's fields, and
-#              each download matching its hash
+#   manifests  scripts/check.sh on Linux: every manifest has Scoop's fields, and
+#              each download comes from its own tool's release at the
+#              manifest's version, matches its hash and has GitHub's
+#              attestation from that release; the cases proving these checks
+#              fail when they should; shellcheck
 #   install    on a pull request that changes a manifest, installs it with
 #              Scoop on Windows (and on Arm when it has an Arm download), then
 #              removes it; on one that changes this file, scripts or tests,
 #              also does so with a made-up command-line tool and app
 #              (scripts/test-install.ps1); nothing else starts Windows
-#   workflows  actionlint and zizmor, when .github changes, and on manual runs
+#   workflows  scripts/check.sh workflows (actionlint and zizmor), when .github
+#              changes, and on manual runs
 #   check      passes only when every job passed or was rightly skipped; the main
 #              ruleset requires it
 name: ci
@@ -93,40 +97,25 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
 
+  # The pull requests come from the tools' release workflows, so this is the
+  # check that stands between a tampered release page, or a wrong file, and
+  # everyone who runs scoop update. It reads the manifests as text.
   manifests:
     name: manifests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      attestations: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Each manifest's fields, and each download hashed here and compared with
-      # the manifest: what Scoop checks at install, without a Windows runner.
       - name: Check every manifest
-        run: |
-          shopt -s nullglob
-          for manifest in bucket/*.json; do
-            # A command-line tool has bin, an app has shortcuts; either may be
-            # per architecture.
-            jq -e '.version and .description and .homepage and .license
-              and ([., (.architecture // {} | .[])] | any(.bin or .shortcuts))' "$manifest" >/dev/null ||
-              { echo "::error file=$manifest::needs version, description, homepage, license, and bin or shortcuts"; exit 1; }
-            # url and hash at the top, or per architecture, one or a list of each.
-            downloads=$(jq -r '[., (.architecture // {} | .[])] | .[] | select(.url)
-              | [([.url] | flatten), ([.hash] | flatten)] | transpose[] | "\(.[0]) \(.[1])"' "$manifest")
-            [ -n "$downloads" ] || { echo "::error file=$manifest::has no download"; exit 1; }
-            while read -r url hash; do
-              expected=${hash#sha256:}
-              actual=$(curl -fsSL --retry 3 "${url%%#*}" | sha256sum | cut -d' ' -f1)
-              if [ "$actual" != "${expected,,}" ]; then
-                echo "::error file=$manifest::$url hashes to $actual, not $expected"
-                exit 1
-              fi
-              echo "$manifest: $url matches its hash"
-            done <<<"$downloads"
-          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check.sh --all manifests test shell
 
   # Installs each changed manifest on Windows, as someone who added this
   # bucket would, then removes it.
@@ -209,9 +198,7 @@ jobs:
         run: pipx install "zizmor==$ZIZMOR_VERSION"
 
       - name: Workflows
-        run: |
-          ~/go/bin/actionlint
-          zizmor --offline --min-severity low .github/workflows
+        run: PATH="$HOME/go/bin:$PATH" scripts/check.sh --all workflows
 
   # A skipped job does not fail a required check, so this one looks at every
   # result. changes and manifests always run; install and workflows may be
