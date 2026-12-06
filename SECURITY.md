@@ -24,16 +24,25 @@ Each manifest names a release archive by URL and SHA-256. Scoop refuses a
 download whose hash differs, so a changed archive cannot install. The hash
 comes from the release workflow of the tool's own repository, which also
 attests the archive: `gh attestation verify <archive> --repo tyldra/<name>`
-shows where it was built.
+shows where it was built. Before a manifest merges, CI checks that each
+download comes from its own tool's release at the manifest's version,
+matches its hash and carries that release's attestation.
 
 ## Repository automation
 
-CI runs with a read-only token and no secrets. Actions are pinned to full
-commit SHAs, and Dependabot proposes updates weekly.
+The repository holds no secrets. CI runs with a read-only token; it also
+reads attestations. Three workflows get more, each in the one job that
+needs it: `dependabot-auto-merge` may merge and comment on Dependabot's
+pull requests, `ci-retry` may re-run a failed CI run, and
+`pull-requests` reads pull requests to check who changes protected files.
+Actions are pinned to full commit SHAs, and Dependabot proposes updates
+weekly.
 
 The repository's rules live in its GitHub settings. Only collaborators,
 the release automation and Dependabot can open issues, pull requests or
 comments; everyone else can read. Every change, an admin's included,
-reaches `main` through a pull
-request that passes CI. Nobody may force-push or delete `main`. Secret
+reaches `main` through a pull request that passes CI, and
+`protected-files` fails a pull request from anyone but the maintainers in
+`.github/MAINTAINERS` that changes workflows, scripts, tests or policies.
+Nobody may force-push or delete `main`. Secret
 scanning runs with push protection.

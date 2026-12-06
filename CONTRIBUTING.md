@@ -24,9 +24,11 @@ Any tyldra tool, command line or app, gets here the same way:
    `arm64`): `bin` for a command-line tool, `shortcuts` for an app, both for
    an app with a command. An app that keeps settings beside itself lists them
    in `persist`.
-3. A job in its release opens the pull request through the tyldra-release app,
-   with the organization's `TAP_APP_CLIENT_ID` variable and
-   `TAP_APP_PRIVATE_KEY` secret, as the jobs for tyldra/homebrew-tools do.
+3. A job in its release opens the pull request through the tyldra-release app
+   and arms auto-merge, as the jobs for tyldra/homebrew-tools do. The job
+   runs in the tool's `release` environment, which only `v*` tags can use
+   and which holds the app's `TAP_APP_CLIENT_ID` variable and
+   `TAP_APP_PRIVATE_KEY` secret. The bucket itself holds no secrets.
 4. When it has its own uninstall, it also gets `tests/<name>.ps1` here, which
    CI runs after installing it: it must remove the tool, its shims, its
    download and this bucket. Without one, CI checks `scoop uninstall`.
@@ -38,24 +40,44 @@ own releases.
 
 ### Checking a change
 
-CI runs on Linux except for one job. `manifests` checks every manifest on
-Linux: valid JSON with Scoop's fields, and each download matching its hash.
-`install` installs each manifest a pull request changes on Windows, and on
-Arm when it has an Arm download, checks its commands and shortcuts, then
-removes it (`scripts/test-install.ps1`). When that script, a test or the
-workflow changes, it first does the same, with an update between, for a
-made-up command-line tool and app. A pull request that changes none of these
-starts no Windows runner.
-`workflows` runs actionlint and zizmor when `.github` changes,
-`changes` decides which of those run, and `check` passes only when every
-job passed or was rightly skipped. The `main` ruleset requires `check`.
-When a `ci` run fails, `ci-retry` waits five minutes and re-runs its failed
-jobs once.
+`./scripts/check.sh` runs what CI runs on Linux; `--list` shows its
+stages. `manifests` checks every manifest: Scoop's fields, and each
+download coming from its own tool's release at the manifest's version,
+matching its hash and carrying GitHub's attestation from that release
+(`scripts/check-manifests.sh`, which needs `gh` signed in). `test` proves
+those checks fail on a wrong checksum, repository or tag, with made-up
+manifests (`scripts/check-manifests.test.sh`). `shell` runs shellcheck,
+and `workflows` actionlint and zizmor.
+
+In CI, the `manifests` job runs those first three stages, and
+`workflows` runs the last when `.github` changes. `install` installs each
+manifest a pull request changes on Windows, and on Arm when it has an Arm
+download, checks its commands and shortcuts, then removes it
+(`scripts/test-install.ps1`). When a script, a test or the workflow
+changes, it first does the same, with an update between, for a made-up
+command-line tool and app. A pull request that changes none of these
+starts no Windows runner. Never run `scripts/test-install.ps1` or
+`tests/*.ps1` yourself: they install and remove programs. `changes`
+decides which jobs run, and `check` passes only when every job passed or
+was rightly skipped. The `main` ruleset requires `check`. When a `ci`
+run fails, `ci-retry` waits five minutes and re-runs its failed jobs once.
+
+### Files only maintainers change
+
+Only the logins in `.github/MAINTAINERS` may open a pull request that
+changes `.github/`, `scripts/`, `tests/`, `.gitattributes`, LICENSE,
+SECURITY.md, CONTRIBUTING.md or AGENTS.md; `protected-files`
+(`.github/workflows/pull-requests.yml`) fails anyone else's. Dependabot
+may update action pins in `.github/workflows/` while every commit is its
+own. The release pull requests change `bucket/<name>.json`, which stays
+open.
 
 Every change lands by pull request, squash-merged with the pull request
-title as the commit subject. Dependabot's pull requests for the workflow
-actions land through `dependabot-auto-merge` as in the other tyldra
-repositories. Subjects use `type(scope): summary`, such as
+title as the commit subject. Release pull requests merge by auto-merge once
+`check` passes. Dependabot's pull requests for the workflow actions land
+through `dependabot-auto-merge` as in the other tyldra repositories: minor
+and patch updates merge once `check` passes, and a major one waits for a
+maintainer. Subjects use `type(scope): summary`, such as
 `feat(keynook): update to 0.10.0`: lowercase, imperative, no trailing
 period, the scope being the manifest's name, left out for changes to the
 bucket itself.
