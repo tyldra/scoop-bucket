@@ -1,0 +1,12 @@
+# Normalize line endings; scripts must stay LF to run on every platform.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.zip binary
