@@ -1,6 +1,4 @@
-# Agent guidance
-
-> How should an agent work in this repository?
+# AGENTS.md
 
 The user's instructions in the conversation override this file.
 
@@ -64,22 +62,14 @@ Run `./scripts/check.sh` once before saying the work is done.
   outside outage does not leave a release pull request red. A second failure
   stays red.
 
-## Commits and writing
+## Writing
 
-Subjects use `type(scope): summary` as `CONTRIBUTING.md` describes. No AI
-attribution in commits, pull requests or issues: no `Co-authored-by` or
-`Assisted-by` naming Claude, Cursor, Copilot or any model, and no
-"Generated with" lines; strip any a tool adds. Commits, pushes of a work
-branch, and pull requests merged through `check` need the user's request,
-in the conversation or in standing instructions such as an automatic mode.
-A squash merge passes `--subject "<title> (#<number>)"` and `--body`.
-Rewriting history, deleting branches and changing GitHub settings need a
-request in the conversation. Documents are plain and specific:
-sentence-case headings, no em dashes, no badges or emoji, no claims beyond
-what was verified.
+Documents are plain and specific: sentence-case headings, no em dashes, no
+badges or emoji, no claims beyond what was verified.
 
 ## Skills
 
-Before changing a script or a workflow, load `engineering-judgment` if your
-setup has it; to review a change, `code-review`. Everyday skills (Git,
-GitHub, CI, writing, this file) come from your own setup.
+The global skill router applies. Also here:
+- A manifest version, URL or hash change is a release: load `release`.
+
+Git, GitHub, releases and attribution: the user's global policy.
