@@ -1,5 +1,5 @@
 # Answers: does every manifest install from this bucket, and do the workflows pass?
-# Five jobs:
+# Six jobs:
 #   changes    what the pull request or push changed: manifests, workflows
 #   manifests  scripts/check.sh on Linux: every manifest has Scoop's fields, and
 #              each download comes from its own tool's release at the
@@ -11,6 +11,7 @@
 #              removes it; on one that changes this file, scripts or tests,
 #              also does so with a made-up command-line tool and app
 #              (scripts/test-install.ps1); nothing else starts Windows
+#   waiting    moves the maintainer's own run to Blacksmith when GitHub has no runner
 #   workflows  scripts/check.sh workflows (actionlint and zizmor), when .github
 #              changes, and on manual runs
 #   check      passes only when every job passed or was rightly skipped; the main
@@ -43,7 +44,11 @@ jobs:
     name: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # who wrote the commits
     outputs:
+      mine: ${{ steps.mine.outputs.mine }}
       manifests: ${{ steps.diff.outputs.manifests }}
       fixtures: ${{ steps.diff.outputs.fixtures }}
       runners: ${{ steps.diff.outputs.runners }}
@@ -97,6 +102,26 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
 
+      # Blacksmith's free minutes are few, so only the maintainer's own pull requests may use it:
+      # opened and pushed by them, with every commit theirs alone.
+      - name: Is it the maintainer's alone?
+        id: mine
+        if: >-
+          github.event_name == 'pull_request' && github.actor == 'yogeshprasad098'
+          && github.event.pull_request.user.login == 'yogeshprasad098'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.event.pull_request.commits <= 250
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          OWNER: yogeshprasad098
+        run: |
+          mine=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/commits" |
+            jq -s 'add | length > 0 and all(.[]; .author.login == env.OWNER
+              and (.committer.login | . == env.OWNER or . == "web-flow")
+              and (.commit.message | test("co-authored-by:"; "i") | not))')
+          echo "mine=$mine" >> "$GITHUB_OUTPUT"
+
   # The pull requests come from the tools' release workflows, so this is the
   # check that stands between a tampered release page, or a wrong file, and
   # everyone who runs scoop update. It reads the manifests as text.
@@ -129,7 +154,11 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ fromJSON(needs.changes.outputs.runners) }}
-    runs-on: ${{ matrix.runner }}
+    # The second attempt of the maintainer's own pull request runs on Blacksmith: GitHub had no
+    # runner free (see waiting), or ci-retry.yml started it.
+    runs-on: >-
+      ${{ github.run_attempt == 2 && github.triggering_actor == 'github-actions[bot]'
+      && needs.changes.outputs.mine == 'true' && matrix.runner == 'windows-2025' && 'blacksmith-4vcpu-windows-2025' || matrix.runner }}
     timeout-minutes: 30
     defaults:
       run:
@@ -156,6 +185,31 @@ jobs:
         env:
           MANIFESTS: ${{ needs.changes.outputs.manifests }}
         run: ./scripts/test-install.ps1 -Names $env:MANIFESTS
+
+  # GitHub sometimes has no free runner for many minutes. After one minute this moves the run's
+  # unfinished jobs to Blacksmith (spare-runners.yml), only for the maintainer's own pull requests.
+  waiting:
+    name: waiting
+    needs: changes
+    if: github.run_attempt == 1 && needs.changes.outputs.mine == 'true' && (needs.changes.outputs.manifests != '' || needs.changes.outputs.fixtures == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # start spare-runners.yml
+    steps:
+      - name: Wait until every Mac and Windows job has a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          for _ in $(seq 7); do
+            sleep 10
+            waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.status == "queued" and any(.labels[]; . == "windows-2025"))] | length')
+            [ "$waiting" -gt 0 ] || exit 0
+          done
+          gh workflow run spare-runners.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f run="$RUN"
 
   workflows:
     name: workflows
