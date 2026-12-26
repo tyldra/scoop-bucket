@@ -29,7 +29,7 @@
 # refuse a GITHUB_TOKEN merge that changes workflow files; such a pull request
 # stays open with a warning, for a maintainer. A merge by GITHUB_TOKEN starts
 # no push workflows on main; the next push runs them.
-name: dependabot-auto-merge
+name: Dependabot auto-merge
 
 on:
   schedule:
@@ -45,7 +45,7 @@ concurrency:
 
 jobs:
   merge:
-    name: merge
+    name: Merge passing updates
     if: github.repository == 'tyldra/scoop-bucket'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

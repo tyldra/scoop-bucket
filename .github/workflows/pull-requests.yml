@@ -20,7 +20,7 @@
 #
 # The bucket accepts no outside pull requests (collaboration off), so this is
 # the only check here.
-name: pull-requests
+name: Pull request rules
 
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout; reads API metadata and default-branch config only
