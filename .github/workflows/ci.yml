@@ -148,7 +148,7 @@ jobs:
   # Installs each changed manifest on Windows, as someone who added this
   # bucket would, then removes it.
   install:
-    name: install (${{ matrix.runner }})
+    name: install ${{ matrix.runner == 'windows-2025' && 'Windows x86_64' || 'Windows aarch64' }}
     needs: changes
     if: >-
       github.event_name == 'pull_request' &&
