@@ -127,7 +127,10 @@ jobs:
   # everyone who runs scoop update. It reads the manifests as text.
   manifests:
     name: manifests
-    runs-on: ubuntu-24.04
+    needs: changes
+    runs-on: >-
+      ${{ github.run_attempt == 2 && github.triggering_actor == 'github-actions[bot]'
+      && needs.changes.outputs.mine == 'true' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       attestations: read
@@ -191,13 +194,13 @@ jobs:
   waiting:
     name: waiting
     needs: changes
-    if: github.run_attempt == 1 && needs.changes.outputs.mine == 'true' && (needs.changes.outputs.manifests != '' || needs.changes.outputs.fixtures == 'true')
+    if: github.run_attempt == 1 && needs.changes.outputs.mine == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write # start spare-runners.yml
     steps:
-      - name: Wait until every Mac and Windows job has a runner
+      - name: Wait until every job has a runner
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_id }}
@@ -206,7 +209,7 @@ jobs:
           for _ in $(seq 7); do
             sleep 10
             waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" \
-              --jq '[.jobs[] | select(.status == "queued" and any(.labels[]; . == "windows-2025"))] | length')
+              --jq '[.jobs[] | select(.status == "queued" and any(.labels[]; test("^(windows-2025|ubuntu-24.04)$")))] | length')
             [ "$waiting" -gt 0 ] || exit 0
           done
           gh workflow run spare-runners.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f run="$RUN"
@@ -215,7 +218,9 @@ jobs:
     name: workflows
     needs: changes
     if: needs.changes.outputs.workflows == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ github.run_attempt == 2 && github.triggering_actor == 'github-actions[bot]'
+      && needs.changes.outputs.mine == 'true' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     env:
       # Dependabot cannot bump these two; update them by hand.
