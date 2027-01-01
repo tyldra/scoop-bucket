@@ -48,7 +48,7 @@ Run `./scripts/check.sh` once before saying the work is done.
 | What does CI check? | `.github/workflows/ci.yml`, `scripts/check.sh`, `scripts/test-install.ps1` |
 | Who may change workflows, scripts, tests and policies? | the logins in `.github/MAINTAINERS`; `.github/workflows/pull-requests.yml` (`protected-files`) fails anyone else's pull request |
 | How do Dependabot's pull requests land? | `.github/workflows/dependabot-auto-merge.yml` merges minor and patch updates hourly once `check` passes, and comments on a major one for a maintainer |
-| What happens when CI fails for an outside reason? | `.github/workflows/ci-retry.yml` re-runs the failed jobs once |
+| What happens when CI fails for an outside reason? | `.github/workflows/ci-retry.yml` re-runs the failed jobs once, and for two hours those that got no machine |
 | What must pass before a pull request merges? | the `main` ruleset in GitHub settings: CI's `check` job |
 | Which GitHub settings and rules apply? | GitHub, under Settings; the repository keeps no copy |
 
@@ -60,7 +60,7 @@ Run `./scripts/check.sh` once before saying the work is done.
   explicit request.
 - `ci-retry` re-runs a failed `ci` run once, after five minutes, so an
   outside outage does not leave a release pull request red. A second failure
-  stays red.
+  stays red. Jobs that got no machine start again for two hours.
 
 ## Writing
 

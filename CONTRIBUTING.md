@@ -61,6 +61,7 @@ starts no Windows runner. Never run `scripts/test-install.ps1` or
 decides which jobs run, and `check` passes only when every job passed or
 was rightly skipped. The `main` ruleset requires `check`. When a `ci`
 run fails, `ci-retry` waits five minutes and re-runs its failed jobs once.
+Jobs that GitHub had no machine for start again for two hours.
 
 ### Files only maintainers change
 
