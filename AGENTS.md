@@ -35,6 +35,7 @@ publishes to it from its own release workflow.
 | Everything CI runs on Linux | `./scripts/check.sh` (`--list` shows the stages; one stage: `./scripts/check.sh test`). A missing tool is skipped and named; CI runs `--all`, where a skip fails |
 | Check manifests: fields, release address, hash, attestation | `./scripts/check-manifests.sh [bucket/<name>.json]` (needs `gh` signed in) |
 | Prove those checks fail when they should | `./scripts/check-manifests.test.sh` |
+| See which CI jobs your commits start | `./scripts/ci-scope.sh origin/main`; its cases are in `scripts/ci-scope.test.sh` |
 
 Run `./scripts/check.sh` once before saying the work is done.
 
@@ -45,7 +46,7 @@ Run `./scripts/check.sh` once before saying the work is done.
 | What is in the bucket? | `README.md`, the catalog; install steps are in each tool's own README |
 | How does a change land? | `CONTRIBUTING.md` |
 | How are security problems reported? | `SECURITY.md` |
-| What does CI check? | `.github/workflows/ci.yml`, `scripts/check.sh`, `scripts/test-install.ps1` |
+| What does CI check? | `.github/workflows/ci.yml`, `scripts/ci-scope.sh` (which jobs a change starts), `scripts/check.sh`, `scripts/test-install.ps1` |
 | Who may change workflows, scripts, tests and policies? | the logins in `.github/MAINTAINERS`; `.github/workflows/pull-requests.yml` (`protected-files`) fails anyone else's pull request |
 | How do Dependabot's pull requests land? | `.github/workflows/dependabot-auto-merge.yml` merges minor and patch updates hourly once the required checks pass, and comments on a major one for a maintainer |
 | What happens when CI fails for an outside reason? | `.github/workflows/ci-retry.yml` re-runs the failed jobs once, and for two hours those that got no machine |

@@ -48,22 +48,27 @@ download coming from its own tool's release at the manifest's version,
 matching its hash and carrying GitHub's attestation from that release
 (`scripts/check-manifests.sh`, which needs `gh` signed in). `test` proves
 those checks fail on a wrong checksum, repository or tag, with made-up
-manifests (`scripts/check-manifests.test.sh`). `shell` runs shellcheck,
-and `workflows` actionlint and zizmor.
+manifests (`scripts/check-manifests.test.sh`), and that CI starts the
+jobs a change needs (`scripts/ci-scope.test.sh`). `shell` runs
+shellcheck, and `workflows` actionlint and zizmor.
 
 In CI, the `manifests` job runs those first three stages, and
 `workflows` runs the last when `.github` changes. `install` installs each
 manifest a pull request changes on Windows, and on Arm when it has an Arm
 download, checks its commands and shortcuts, then removes it
-(`scripts/test-install.ps1`). When a script, a test or the workflow
-changes, it first does the same, with an update between, for a made-up
-command-line tool and app. A pull request that changes none of these
+(`scripts/test-install.ps1`). When a script, a test, the workflow or a
+file `scripts/ci-scope.sh` does not know changes, it first does the same,
+with an update between, for a made-up command-line tool and app. A pull request that changes none of these
 starts no Windows runner. Never run `scripts/test-install.ps1` or
 `tests/*.ps1` yourself: they install and remove programs. `changes`
-decides which jobs run, and `check` passes only when every job passed or
-was rightly skipped. The `main` ruleset requires `check`. When a `ci`
-run fails, `ci-retry` waits five minutes and re-runs its failed jobs once.
-Jobs that GitHub had no machine for start again for two hours.
+decides which jobs run (`scripts/ci-scope.sh`; a file it does not know
+starts all of them), and `check` passes only when every job passed or
+was rightly skipped. The `main` ruleset requires `check` and
+`protected-files`. When a `ci` run fails, `ci-retry` waits five minutes
+and re-runs its failed jobs once. Jobs that GitHub had no machine for
+start again for two hours. In a maintainer's own pull request `waiting`
+looks after one minute for jobs without a machine, and `spare-runners`
+moves them to Blacksmith.
 
 ### Files only maintainers change
 

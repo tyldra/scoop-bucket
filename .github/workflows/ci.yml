@@ -1,6 +1,7 @@
 # Answers: does every manifest install from this bucket, and do the workflows pass?
 # Six jobs:
-#   changes    what the pull request or push changed: manifests, workflows
+#   changes    what the pull request or push changed, and so which jobs run
+#              (scripts/ci-scope.sh)
 #   manifests  scripts/check.sh on Linux: every manifest has Scoop's fields, and
 #              each download comes from its own tool's release at the
 #              manifest's version, matches its hash and has GitHub's
@@ -10,11 +11,12 @@
 #   install    on a pull request that changes a manifest, installs it with
 #              Scoop on Windows (and on Arm when it has an Arm download), then
 #              removes it; on one that changes this file, scripts or tests,
-#              also does so with a made-up command-line tool and app
-#              (scripts/test-install.ps1); nothing else starts Windows
+#              or a file ci-scope.sh does not know, also does so with a made-up
+#              command-line tool and app (scripts/test-install.ps1); nothing
+#              else starts Windows
 #   waiting    moves the maintainer's own run to Blacksmith when GitHub has no runner
 #   workflows  scripts/check.sh workflows (actionlint and zizmor), when .github
-#              changes, and on manual runs
+#              changes, and weekly
 #   check      passes only when every job passed or was rightly skipped; the main
 #              ruleset requires it
 name: CI
@@ -31,10 +33,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request replaces the older run. Pushes to main all
-# run, so each one is checked.
+# A newer push to a pull request replaces the older run. Every other run gets a
+# group of its own: in a shared one, a newer run replaces the one that waits, and
+# a commit on main would go unchecked.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -42,8 +45,8 @@ defaults:
     shell: bash -xeuo pipefail {0}
 
 jobs:
-  # What changed. An unknown diff (a manual run, a push whose base is gone)
-  # counts as everything changed.
+  # What changed (scripts/ci-scope.sh). An unknown diff (a manual run, a push
+  # whose base is gone) counts as everything changed.
   changes:
     name: Detect changes
     runs-on: ubuntu-24.04
@@ -77,37 +80,8 @@ jobs:
             pull_request) base=$(git rev-parse HEAD^1) ;;
             push) if git fetch --no-tags --depth=1 origin "$BEFORE"; then base=$BEFORE; fi ;;
           esac
-          # Only a full commit ID counts; anything else means everything changed.
-          if [[ ! $base =~ ^[0-9a-f]{40}$ ]]; then base=""; fi
-          changed() { [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- "$@"; }
-          # The manifests to install: the changed ones, or every one when this
-          # workflow, a script or a test changed or the diff is unknown.
-          fixtures=false
-          if [ -z "$base" ] || changed .github/workflows/ci.yml scripts tests; then
-            shopt -s nullglob
-            files=(bucket/*.json)
-            fixtures=true
-          else
-            mapfile -t files < <(git diff --name-only --diff-filter=AM "$base" HEAD -- 'bucket/*.json')
-          fi
-          manifests=""
-          arm=$fixtures
-          for file in "${files[@]}"; do
-            name=$(basename "$file" .json)
-            manifests+="$name "
-            if jq -e '.architecture.arm64' "$file" >/dev/null; then arm=true; fi
-          done
-          runners='["windows-2025"]'
-          if [ "$arm" = true ]; then runners='["windows-2025", "windows-11-arm"]'; fi
-          if changed bucket scripts tests .github/workflows/ci.yml; then checks=true; else checks=false; fi
-          if changed .github; then workflows=true; else workflows=false; fi
-          {
-            echo "checks=$checks"
-            echo "manifests=${manifests% }"
-            echo "fixtures=$fixtures"
-            echo "runners=$runners"
-          } >> "$GITHUB_OUTPUT"
-          echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
+          # An empty base means everything changed.
+          scripts/ci-scope.sh "$base" | tee -a "$GITHUB_OUTPUT"
 
       # Blacksmith's free minutes are few, so only the maintainer's own pull requests may use it:
       # opened and pushed by them, with every commit theirs alone.
@@ -233,7 +207,7 @@ jobs:
     env:
       # Dependabot cannot bump these two; update them by hand.
       ACTIONLINT_VERSION: v1.7.12
-      ZIZMOR_VERSION: "1.32.0"
+      ZIZMOR_VERSION: "1.33.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
