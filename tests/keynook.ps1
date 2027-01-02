@@ -12,6 +12,18 @@ $shim = Join-Path $scoopRoot 'shims\keynook.exe'
 $log = Join-Path $env:TEMP 'keynook-after-exit.log'
 Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
 $others = @(((scoop export | Out-String | ConvertFrom-Json).apps) | Where-Object { $_.Source -eq 'tyldra' -and $_.Name -ne 'keynook' })
+# What the uninstall must remove. Each is there first, or a wrong path would pass.
+$parts = [ordered]@{
+  'apps\keynook' = Join-Path $scoopRoot 'apps\keynook'
+  'its shim' = $shim
+  'its cached download' = Join-Path $scoopRoot 'cache\keynook*'
+  'the bucket' = Join-Path $scoopRoot 'buckets\tyldra'
+}
+foreach ($part in $parts.Keys) {
+  if (-not (Test-Path $parts[$part])) { throw "installing keynook did not add $part ($($parts[$part]))" }
+}
+# The bucket stays while something else installed comes from it.
+if ($others.Count -gt 0) { $parts.Remove('the bucket') }
 & $shim uninstall --yes
 $deadline = (Get-Date).AddMinutes(3)
 while (-not ((Test-Path $log) -and ((Get-Content -LiteralPath $log -Raw) -match '(?m)^Done\.\s*$'))) {
@@ -21,11 +33,7 @@ while (-not ((Test-Path $log) -and ((Get-Content -LiteralPath $log -Raw) -match 
   }
   Start-Sleep -Seconds 2
 }
-$left = @()
-if (Test-Path (Join-Path $scoopRoot 'apps\keynook')) { $left += 'apps\keynook' }
-if (Test-Path $shim) { $left += 'its shim' }
-if (Get-ChildItem (Join-Path $scoopRoot 'cache') -Filter 'keynook*' -ErrorAction SilentlyContinue) { $left += 'its cached download' }
-if ($others.Count -eq 0 -and (Test-Path (Join-Path $scoopRoot 'buckets\tyldra'))) { $left += 'the bucket' }
+$left = @($parts.Keys | Where-Object { Test-Path $parts[$_] })
 if ($left.Count -gt 0) {
   Get-Content $log | Out-Host
   throw "keynook uninstall left: $($left -join ', ')"

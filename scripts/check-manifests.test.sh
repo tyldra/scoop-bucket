@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves scripts/check-manifests.sh passes a correct manifest and fails one
-# with a wrong checksum, a download from another repository or tag, or an
-# attestation from another repository or tag. Fixtures only: made-up manifests
+# with a wrong checksum, a missing download, a download from another repository
+# or tag, or an attestation from another repository or tag. Fixtures only: made-up manifests
 # and files in a temporary folder, with curl and gh replaced by stand-ins that
 # serve those files and answer as GitHub would for the attestation recorded
 # with each. Needs bash and jq; no network.
@@ -111,6 +111,9 @@ publish sample-1.0.0-x86_64.zip sample v0.9.0
 manifest attested-at-another-tag "$release/sample-1.0.0-x86_64.zip" \
   "$(sha256 "$work/served/sample-1.0.0-x86_64.zip")" "$release/sample-1.0.0-aarch64.zip" "$arm"
 expect attested-at-another-tag fail "has no attestation from tyldra/sample's release workflow at v1.0.0"
+
+manifest missing-download "$release/sample-1.0.0-missing.zip" "$x64" "$release/sample-1.0.0-aarch64.zip" "$arm"
+expect missing-download fail "sample-1.0.0-missing.zip could not be downloaded"
 
 manifest not-a-release "https://example.com/sample-1.0.0-x86_64.zip" "$x64" "$release/sample-1.0.0-aarch64.zip" "$arm"
 expect not-a-release fail "is not a tyldra release download"

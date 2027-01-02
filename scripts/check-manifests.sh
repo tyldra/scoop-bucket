@@ -69,7 +69,9 @@ check() {
     esac
     expected=$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')
     mkdir -p "$work/$name"
-    curl -fsSL --retry 3 -o "$work/$name/$archive" "$url"
+    # "check || failed=1" turns off set -e in here, so each failure is caught.
+    curl -fsSL --retry 3 -o "$work/$name/$archive" "$url" ||
+      { error "$manifest" "$url could not be downloaded"; return 1; }
     actual=$(sha256 "$work/$name/$archive")
     [ "$actual" = "$expected" ] ||
       { error "$manifest" "$url hashes to $actual, not $expected"; return 1; }
