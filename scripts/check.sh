@@ -14,8 +14,8 @@
 # Stages:
 #   manifests  every manifest's fields, downloads, checksums and attestations
 #              (scripts/check-manifests.sh; needs the network and gh signed in)
-#   test       the cases that prove those checks fail when they should
-#              (scripts/check-manifests.test.sh)
+#   test       the cases that prove those checks fail when they should, and that
+#              CI starts the right jobs (scripts/*.test.sh)
 #   shell      shellcheck on every tracked shell script
 #   workflows  actionlint, and zizmor on .github
 set -euo pipefail
@@ -65,7 +65,7 @@ fi
 stage_command() {
   case $1 in
     manifests) printf '%s' 'scripts/check-manifests.sh' ;;
-    test) printf '%s' 'scripts/check-manifests.test.sh' ;;
+    test) printf '%s' 'scripts/check-manifests.test.sh && scripts/ci-scope.test.sh' ;;
     shell) printf '%s' 'shellcheck --severity=style <tracked *.sh files>' ;;
     workflows) printf '%s' 'actionlint && zizmor --offline --min-severity low .github' ;;
   esac
@@ -74,7 +74,7 @@ stage_command() {
 stage_tools() {
   case $1 in
     manifests) printf '%s' 'curl jq gh' ;;
-    test) printf '%s' 'jq' ;;
+    test) printf '%s' 'git jq' ;;
     shell) printf '%s' 'shellcheck' ;;
     workflows) printf '%s' 'actionlint zizmor' ;;
   esac
@@ -123,7 +123,7 @@ run_stage() {
   group_start "$stage: $(stage_command "$stage")"
   case $stage in
     manifests) scripts/check-manifests.sh || rc=$? ;;
-    test) scripts/check-manifests.test.sh || rc=$? ;;
+    test) { scripts/check-manifests.test.sh && scripts/ci-scope.test.sh; } || rc=$? ;;
     shell)
       while IFS= read -r f; do files+=("$f"); done < <(git ls-files -- '*.sh')
       if [ ${#files[@]} -gt 0 ]; then shellcheck --severity=style "${files[@]}" || rc=$?; fi
