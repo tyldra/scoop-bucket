@@ -1,8 +1,10 @@
 # Dependabot's pull requests, kept as pull requests so every change can be
-# read, land on main by themselves once the ruleset's required check passes:
-# "check". Patch and minor updates merge; every update here is to a GitHub
-# Actions pin. A failing check leaves any of them open. The tools' release
-# pull requests come from another app and are not this workflow's.
+# read, land on main by themselves once the ruleset's required checks pass:
+# "check", and "protected-files" from pull-requests.yml, which passes for
+# Dependabot while every commit is its own signed one. Patch and minor
+# updates merge; every update here is to a GitHub Actions pin. A failing check
+# leaves any of them open. The tools' release pull requests come from another
+# app and are not this workflow's.
 #
 # Merged only while the pull request is one commit at the head this run read,
 # authored by Dependabot and committed and signed by GitHub. After anyone

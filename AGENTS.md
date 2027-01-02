@@ -47,16 +47,17 @@ Run `./scripts/check.sh` once before saying the work is done.
 | How are security problems reported? | `SECURITY.md` |
 | What does CI check? | `.github/workflows/ci.yml`, `scripts/check.sh`, `scripts/test-install.ps1` |
 | Who may change workflows, scripts, tests and policies? | the logins in `.github/MAINTAINERS`; `.github/workflows/pull-requests.yml` (`protected-files`) fails anyone else's pull request |
-| How do Dependabot's pull requests land? | `.github/workflows/dependabot-auto-merge.yml` merges minor and patch updates hourly once `check` passes, and comments on a major one for a maintainer |
+| How do Dependabot's pull requests land? | `.github/workflows/dependabot-auto-merge.yml` merges minor and patch updates hourly once the required checks pass, and comments on a major one for a maintainer |
 | What happens when CI fails for an outside reason? | `.github/workflows/ci-retry.yml` re-runs the failed jobs once, and for two hours those that got no machine |
-| What must pass before a pull request merges? | the `main` ruleset in GitHub settings: CI's `check` job |
+| What happens when GitHub has no machine for a maintainer's pull request? | `waiting` in `ci.yml` starts `.github/workflows/spare-runners.yml`, which moves the jobs to Blacksmith. Tyldra's other repositories have the same workflow: change it in all of them together |
+| What must pass before a pull request merges? | the `main` ruleset in GitHub settings: CI's `check` and `protected-files` |
 | Which GitHub settings and rules apply? | GitHub, under Settings; the repository keeps no copy |
 
 ## Owner decisions
 
 - GitHub's "Allow auto-merge" setting is on: each tool's release opens its
-  manifest's pull request and arms auto-merge, so it merges once `check`
-  passes. Merging a release pull request by hand is publishing and needs an
+  manifest's pull request and arms auto-merge, so it merges once the required
+  checks pass. Merging a release pull request by hand is publishing and needs an
   explicit request.
 - `ci-retry` re-runs a failed `ci` run once, after five minutes, so an
   outside outage does not leave a release pull request red. A second failure
