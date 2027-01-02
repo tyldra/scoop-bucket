@@ -14,9 +14,8 @@
 #   pull request may change workflow files only, to update action pins, and
 #   only while every commit in it is Dependabot's own signed commit. Nothing
 #   else is exempt, other workflows' pull requests (github-actions[bot])
-#   included: anyone with write access can push to those. With no bypass on
-#   the ruleset, a failing pull request cannot merge once the ruleset
-#   requires this check.
+#   included: anyone with write access can push to those. The ruleset requires
+#   this check and has no bypass, so a failing pull request cannot merge.
 #
 # The bucket accepts no outside pull requests (collaboration off), so this is
 # the only check here.

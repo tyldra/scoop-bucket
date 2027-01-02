@@ -16,9 +16,12 @@ response time depends on their availability.
 ## What the bucket can reach
 
 A manifest tells Scoop what to download and where to put it. Scoop
-installs into your own profile without administrator rights, so a manifest
-cannot change anything outside Scoop's folders. A tool that needs more asks
-for it separately, as its own README describes.
+installs into your own profile without administrator rights, and adds a
+command to its folder in PATH or a shortcut to the Start menu. A manifest
+can also hold PowerShell commands, in fields such as `pre_install` and
+`post_install`. Scoop runs those with your rights, so they can change
+whatever you can, and CI does not refuse them. What a tool does once it
+runs, its own README describes.
 
 Each manifest names a release archive by URL and SHA-256. Scoop refuses a
 download whose hash differs, so a changed archive cannot install. The hash
@@ -30,13 +33,20 @@ matches its hash and carries that release's attestation.
 
 ## Repository automation
 
-The repository holds no secrets. CI runs with a read-only token; it also
-reads attestations. Three workflows get more, each in the one job that
-needs it: `dependabot-auto-merge` may merge and comment on Dependabot's
-pull requests, `ci-retry` may re-run a failed CI run, and
-`pull-requests` reads pull requests to check who changes protected files.
-Actions are pinned to full commit SHAs, and Dependabot proposes updates
-weekly.
+The repository holds no secrets. CI checks run with a read-only token,
+which also reads attestations and pull requests. `pull-requests` reads pull
+requests too, to check who changes protected files. Four jobs can do more:
+
+- `dependabot-auto-merge` merges and comments on Dependabot's pull
+  requests.
+- `ci-retry` re-runs the failed jobs of a CI run.
+- `waiting`, in CI, starts `spare-runners` when a maintainer's own pull
+  request waits for a machine.
+- `spare-runners` cancels that run and starts it again.
+
+A repeated run of a maintainer's own pull request can use machines of
+Blacksmith, another company, with the same read-only token. Actions are
+pinned to full commit SHAs, and Dependabot proposes updates weekly.
 
 The repository's rules live in its GitHub settings. Only collaborators,
 the release automation and Dependabot can open issues, pull requests or

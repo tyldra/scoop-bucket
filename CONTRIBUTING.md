@@ -3,8 +3,9 @@
 > Does this bucket accept contributions, and how do its own changes land?
 
 This repository is published for reading and use. It does not accept
-issues, pull requests or feature requests. Report security problems
-privately as described in [SECURITY.md](SECURITY.md).
+issues, pull requests or feature requests. A problem with a tool goes to
+that tool's own repository, linked in the [README](README.md). Report
+security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## For maintainers
 
@@ -27,8 +28,9 @@ Any tyldra tool, command line or app, gets here the same way:
 3. A job in its release opens the pull request through the tyldra-release app
    and arms auto-merge, as the jobs for tyldra/homebrew-tools do. The job
    runs in the tool's `release` environment, which only `v*` tags can use
-   and which holds the app's `TAP_APP_CLIENT_ID` variable and
-   `TAP_APP_PRIVATE_KEY` secret. The bucket itself holds no secrets.
+   and which holds the app's `TAP_APP_PRIVATE_KEY` secret. Its
+   `TAP_APP_CLIENT_ID` is a variable of the organization, which the tool's
+   repository needs access to. The bucket itself holds no secrets.
 4. When it has its own uninstall, it also gets `tests/<name>.ps1` here, which
    CI runs after installing it: it must remove the tool, its shims, its
    download and this bucket. Without one, CI checks `scoop uninstall`.
@@ -75,9 +77,9 @@ open.
 
 Every change lands by pull request, squash-merged with the pull request
 title as the commit subject. Release pull requests merge by auto-merge once
-`check` passes. Dependabot's pull requests for the workflow actions land
+the required checks pass. Dependabot's pull requests for the workflow actions land
 through `dependabot-auto-merge` as in the other tyldra repositories: minor
-and patch updates merge once `check` passes, and a major one waits for a
+and patch updates merge once the required checks pass, and a major one waits for a
 maintainer. Subjects use `type(scope): summary`, such as
 `feat(keynook): update to 0.10.0`: lowercase, imperative, no trailing
 period, the scope being the manifest's name, left out for changes to the
