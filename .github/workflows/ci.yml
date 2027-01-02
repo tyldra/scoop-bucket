@@ -11,8 +11,9 @@
 #   install    on a pull request that changes a manifest, installs it with
 #              Scoop on Windows (and on Arm when it has an Arm download), then
 #              removes it; on one that changes this file, scripts or tests,
-#              also does so with a made-up command-line tool and app
-#              (scripts/test-install.ps1); nothing else starts Windows
+#              or a file ci-scope.sh does not know, also does so with a made-up
+#              command-line tool and app (scripts/test-install.ps1); nothing
+#              else starts Windows
 #   waiting    moves the maintainer's own run to Blacksmith when GitHub has no runner
 #   workflows  scripts/check.sh workflows (actionlint and zizmor), when .github
 #              changes, and weekly

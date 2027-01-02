@@ -54,9 +54,9 @@ In CI, the `manifests` job runs those first three stages, and
 `workflows` runs the last when `.github` changes. `install` installs each
 manifest a pull request changes on Windows, and on Arm when it has an Arm
 download, checks its commands and shortcuts, then removes it
-(`scripts/test-install.ps1`). When a script, a test or the workflow
-changes, it first does the same, with an update between, for a made-up
-command-line tool and app. A pull request that changes none of these
+(`scripts/test-install.ps1`). When a script, a test, the workflow or a
+file `scripts/ci-scope.sh` does not know changes, it first does the same,
+with an update between, for a made-up command-line tool and app. A pull request that changes none of these
 starts no Windows runner. Never run `scripts/test-install.ps1` or
 `tests/*.ps1` yourself: they install and remove programs. `changes`
 decides which jobs run (`scripts/ci-scope.sh`; a file it does not know
